@@ -13,31 +13,32 @@ Graph Neural Networks (GNN) project designed for the full **5/5 points** scope: 
 
 ### Deliverables Checklist
 
-- [x] **Part 1 — Non-Physics GNN (3 pts):** End-to-end heterogeneous bipartite GNN for Movie Recommendation on MovieLens Latest Small ([01_movie_recommendation_gnn.ipynb](notebooks/01_movie_recommendation_gnn.ipynb)).
-- [ ] **Part 2 — Physics GNN (+2 pts → 5 pts):** End-to-end message-passing GNN for a physics problem (interacting particle / spring-mass / N-body dynamics using relative-coordinate Encode–Process–Decode message passing inspired by GNS & MeshGraphNets).
-- [x] **Data Exploration in Code (Part 1):** Printed dataset examples, graph topology statistics (nodes, edges, sparsity, degree distribution, feature shapes, train/val/test splits), and bipartite subgraph visualization.
-- [x] **Architecture Inspection (Part 1):** Explicit `SimpleMPNNLayer(MessagePassing)` + `GATv2Conv` heterogeneous architecture, printed model summary, and trainable parameter count.
-- [x] **Architectural Ablations (Part 1 — 4 Configurations):** Controlled comparison across `mean`, `sum`, multi-head `attention` (`GATv2Conv`), and deeper 4-layer network without residuals (`MPNN-4L-mean-nores`).
-- [x] **Results & Analysis (Part 1):** Training loss & validation RMSE learning curves, quantitative test metrics vs. baselines, held-out test predictions, and Top-5 personalized recommendations.
+- [x] **Part 1 — Non-Physics GNN (3 pts):** Heterogeneous bipartite GNN for Movie Recommendation on MovieLens Latest Small ([zadanie6_gnn.ipynb](notebooks/zadanie6_gnn.ipynb)).
+- [x] **Part 2 — Physics GNN (+2 pts → 5/5 pts):** Spatial message-passing GNN for 2D interacting spring-mass particle dynamics inspired by DeepMind GNS (`arXiv:2002.09405`), included as **PART 2 (5 pkt)** in [zadanie6_gnn.ipynb](notebooks/zadanie6_gnn.ipynb).
+- [x] **Data Exploration in Code (Parts 1 & 2):** Printed dataset examples, graph topology statistics, degree distributions, and graph visualizations for both domains.
+- [x] **Architecture Inspection (Parts 1 & 2):** Explicit PyTorch Geometric `MessagePassing` layers (`SimpleMPNNLayer`, `GATv2Conv`, `PhysicsMPNNLayer`), printed model summaries, and parameter counts.
+- [x] **Architectural Ablations (4 Configurations per Track):** Controlled comparisons across aggregation functions (`mean`, `sum`, `max`, `attention`) and network depth (`1`, `2`, `4` layers).
+- [x] **Results & Analysis (Parts 1 & 2):** Visible epoch-by-epoch training logs, loss & validation RMSE curves, quantitative test metrics vs. baselines, Top-5 movie recommendations, and 25-step 2D physics trajectory rollouts.
 
 ---
 
 ## Project Tracks
 
 ### Track 1: Non-Physics Domain (Base — 3 pts) ✅ Implemented
-- **Notebook:** [`notebooks/01_movie_recommendation_gnn.ipynb`](notebooks/01_movie_recommendation_gnn.ipynb)
+- **Notebook:** [`notebooks/zadanie6_gnn.ipynb`](notebooks/zadanie6_gnn.ipynb)
 - **Dataset:** MovieLens Latest Small (`ml-latest-small`: 610 users, 9,742 movies, 100,836 ratings, 98.30% sparse).
 - **Graph formulation:**
   - **Nodes ($V$):** `user` nodes (learnable embeddings) and `movie` nodes (19 multi-hot genre features + learnable embeddings).
   - **Edges ($E$):** Bidirectional edges `('user', 'rates', 'movie')` and `('movie', 'rev_rates', 'user')` carrying standardized rating edge features, with zero-leakage dynamic 80/20 message-passing vs. supervision splitting during training.
   - **Task:** Edge-level rating prediction (RMSE / MAE) and Top-5 personalized unseen movie recommendations.
 
-### Track 2: Physics Domain (Extension — 5 pts)
-- **Target problem:** Learning physical dynamics of interacting particles / coupled bodies (e.g., 2D N-body gravitational or spring-mass system) inspired by DeepMind's **Graph Network-based Simulators (GNS)** and **MeshGraphNets**.
-- **Graph formulation:**
-  - **Nodes ($V$):** Physical particles/bodies with state features (velocity history, mass/material properties, boundary distances).
-  - **Edges ($E$):** Dynamic proximity edges connecting particles within interaction radius $R$ (or structural spring/mesh edges) with **relative displacement and distance** $[(\mathbf{p}_i - \mathbf{p}_j), \|\mathbf{p}_i - \mathbf{p}_j\|]$ to enforce spatial translation invariance.
-  - **Dynamics & Integration:** Encode–Process–Decode GNN predicts per-particle accelerations $\ddot{\mathbf{p}}_i$, integrated forward via semi-implicit Euler integration to produce multi-step trajectory rollouts.
+### Track 2: Physics Domain (Extension — 5 pts) ✅ Implemented
+- **Notebook:** Part 2 inside [`notebooks/zadanie6_gnn.ipynb`](notebooks/zadanie6_gnn.ipynb)
+- **Dataset:** 120 simulated 2D spring-mass particle trajectories (`2,940` train / `630` val / `630` test graph snapshots, split strictly by trajectory; 5–8 particles per system with varying spring connectivity degrees 1–7).
+- **Graph formulation (GNS-style):**
+  - **Nodes ($V$):** Physical particles with state features $[v_x, v_y, m, 1/m]$ — **no absolute coordinates $(x, y)$** to enforce spatial translation invariance.
+  - **Edges ($E$):** Physical spring connections carrying **relative displacement, distance, and stiffness** $[\Delta x, \Delta y, \|\Delta\mathbf{p}\|, k_{ij}]$.
+  - **Dynamics & Rollout:** Encode–Process–Decode `PhysicsGNN` predicts per-particle 2D accelerations $(\hat{a}_x, \hat{a}_y)$ over macro-step $\Delta t = 0.10\text{ s}$, integrated autoregressively via semi-implicit Euler for 25-step trajectory rollouts.
 
 ---
 
@@ -51,12 +52,26 @@ All 4 GNN configurations were evaluated under an identical leakage-free 70/15/15
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | *Baseline: Global Mean* | — | 0 | — | — | 1 | 1.0391 | 0.8229 |
 | *Baseline: Movie Mean* | — | 0 | — | — | 8,580 | 0.9808 | 0.7594 |
-| **Exp 1: `MPNN-2L-mean`** | `SimpleMPNNLayer` | 2 | `mean` | Yes | 726,657 | 0.8638 | 0.6618 |
-| **Exp 2: `MPNN-2L-sum`** | `SimpleMPNNLayer` | 2 | `sum` | Yes | 726,657 | 0.8663 | 0.6642 |
-| **Exp 3: `GATv2-2L-attn`** | `GATv2Conv` (4 heads) | 2 | `attention` | Yes | **710,785** | **0.8601** | **0.6608** |
-| **Exp 4: `MPNN-4L-mean-nores`** | `SimpleMPNNLayer` | 4 | `mean` | No | 777,089 | 0.8756 | 0.6792 |
+| **Exp 1: `MPNN-2L-mean`** | `SimpleMPNNLayer` | 2 | `mean` | Yes | 726,657 | 0.8639 | 0.6619 |
+| **Exp 2: `MPNN-2L-sum`** | `SimpleMPNNLayer` | 2 | `sum` | Yes | 726,657 | 0.8663 | 0.6641 |
+| **Exp 3: `GATv2-2L-attn`** | `GATv2Conv` (4 heads) | 2 | `attention` | Yes | **710,785** | **0.8601** | **0.6578** |
+| **Exp 4: `MPNN-4L-mean-nores`** | `SimpleMPNNLayer` | 4 | `mean` | No | 777,089 | 0.8745 | 0.6709 |
 
-*Key takeaway:* All GNN architectures outperform both non-graph baselines by **12.3%–17.2% RMSE**. Multi-head attention (`GATv2-2L-attn`) achieves the lowest Test RMSE & MAE with fewer parameters, while stacking 4 layers without residual connections (`MPNN-4L-mean-nores`) degrades test error due to **over-smoothing**.
+*Key takeaway (Part 1):* All GNN architectures outperform both non-graph baselines by **12.3%–17.2% RMSE**. Multi-head attention (`GATv2-2L-attn`) achieves the lowest Test RMSE & MAE with fewer parameters, while stacking 4 layers without residual connections (`MPNN-4L-mean-nores`) degrades test error due to **over-smoothing**.
+
+### Part 2 Results: 2D Spring-Mass Physics GNN (4 Configurations)
+
+All 4 physics GNN configurations were trained for 50 epochs and evaluated on unseen test trajectories (both 1-step acceleration RMSE and 25-step autoregressive trajectory rollout position RMSE):
+
+| Config | Layer Type | Layers ($L$) | Aggregation | Params | Test Accel RMSE | Test Accel MAE | 25-Step Rollout Pos RMSE |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Baseline: Zero Accel* | — | 0 | — | 0 | 1.3847 | 0.8957 | — |
+| **Exp 1: `PhysGNN-2L-sum`** | `PhysicsMPNNLayer` | 2 | `sum` | 71,362 | **0.0962** | **0.0615** | **0.0433** |
+| **Exp 2: `PhysGNN-1L-sum`** | `PhysicsMPNNLayer` | 1 | `sum` | 42,306 | 0.1105 | 0.0696 | 0.0545 |
+| **Exp 3: `PhysGNN-2L-max`** | `PhysicsMPNNLayer` | 2 | `max` | 71,362 | 0.2569 | 0.1606 | 0.1400 |
+| **Exp 4: `PhysGNN-2L-mean`** | `PhysicsMPNNLayer` | 2 | `mean` | 71,362 | 0.4843 | 0.2897 | 0.2441 |
+
+*Key takeaway (Part 2):* In stark contrast to Part 1, **`sum` aggregation outperforms `mean` by ~5× in 1-step acceleration RMSE (`0.096` vs `0.484`) and ~5.6× in 25-step rollout error (`0.043` vs `0.244`)**, because physical forces obey **Newton's superposition principle** ($\mathbf{F}_i = \sum_j \mathbf{F}_{j\to i}$) rather than averaging over neighbors. Using 2 layers also beats 1 layer by capturing 2-hop force propagation across springs within $\Delta t = 0.10\text{ s}$.
 
 ---
 
@@ -68,11 +83,10 @@ GNN-Neural-Network/
 ├── README.md
 ├── requirements.txt
 └── notebooks/
-    ├── 01_movie_recommendation_gnn.ipynb   # Part 1 (3 pts): MovieLens bipartite GNN (executed)
-    └── 02_physics_gnn.ipynb                # Part 2 (+2 pts -> 5 pts): Upcoming
+    └── zadanie6_gnn.ipynb   # Full 5/5 pts: Part 1 (Movies) + Part 2 (Physics), executed
 ```
 
-> **Status:** Part 1 (3/3 base points — Movie Recommendation GNN) is implemented, executed, and verified. Part 2 (Physics GNN for full 5/5 points) is next.
+> **Status:** Complete **5/5 points** scope implemented, executed, and verified (Part 1: MovieLens Bipartite GNN + Part 2: 2D Spring-Mass Physics GNN).
 
 ---
 
